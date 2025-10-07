@@ -1,0 +1,6 @@
+Diagnostico,Descripcion,Capitulo,Tipo,Categoria,Total episodios,Total dias,Dias IT >15 dias,Tod durac media,%TotEpis<15dias,%TotEpis>15dias,%Totsobre total epis,%Totdias<15d,%Totdias>15d
+A01,Dolor lumbar,Trastornos musculo-esqueleticos,Principal,Incluido,3200,48000,12000,30,35,65,4.2,58,42
+B02,Fractura miembro superior,Traumatologia,Principal,Incluido,1500,25000,9000,28,40,60,2.1,60,40
+C03,Ansiedad adaptativa,Salud mental,Principal,Incluido,2700,33000,10000,22,55,45,3.3,55,45
+D04,Infeccion respiratoria,Respiratorio,Principal,Incluido,900,10000,2000,15,80,20,1.2,80,20
+E05,Tendinitis cronica,Musculo-esqueletico,Excluido_2000,Incluido,600,7000,1500,18,70,30,0.8,70,30

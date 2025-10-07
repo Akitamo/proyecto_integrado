@@ -1,0 +1,8 @@
+codigo,descripcion,genero,edad_rango,ocupacion,p50,p75,p90,dur_estandar,dur_optima,muestras
+A01,Dolor lumbar,F,26-35,ADM,28,35,45,42,32,120
+A01,Dolor lumbar,M,36-45,IND,30,38,50,44,34,95
+A01,Dolor lumbar,F,46-55,TEC,31,40,52,45,33,60
+B02,Fractura miembro superior,M,26-35,IND,24,32,44,40,30,80
+B02,Fractura miembro superior,F,36-45,ADM,26,34,46,41,31,65
+C03,Ansiedad adaptativa,F,26-35,SERV,18,25,36,30,22,110
+C03,Ansiedad adaptativa,M,36-45,SERV,19,27,38,31,23,90
