@@ -3,12 +3,82 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Sequence
 
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
-DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "visualizacion_muestra.csv"
+DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "PERCENTILES Y RIESGOS FINAL.xlsx"
+
+VISUALIZACION_RENAME_MAP = {
+    "cie9 3dig": "codigo",
+    "codigo": "codigo",
+    "cod genero": "genero",
+    "genero": "genero",
+    "gr edad 10": "edad_rango",
+    "edad_rango": "edad_rango",
+    "gr ocupac": "ocupacion",
+    "ocupacion": "ocupacion",
+    "perfil": "perfil",
+    "n": "muestras",
+    "p20": "P20",
+    "p40": "P40",
+    "p60": "P60",
+    "p80": "P80",
+    "p99": "P99",
+    "min": "Min",
+    "max": "Max",
+    "durestd inss1": "dur_estandar",
+    "durestd inss min": "dur_estandar",
+    "duropt inss1": "dur_optima",
+    "duropt inss min": "dur_optima",
+}
+
+PERCENTILE_COLUMNS = ["Min", "P20", "P40", "P60", "P80", "P99", "Max"]
+
+MATPLOTLIB_RC = {
+    "font.size": 10,
+    "axes.labelsize": 12,
+    "axes.titlesize": 14,
+    "xtick.labelsize": 9,
+    "ytick.labelsize": 9,
+    "legend.fontsize": 9,
+    "figure.titlesize": 16,
+    "figure.dpi": 100,
+    "savefig.dpi": 300,
+    "savefig.bbox": "tight",
+}
+
+VISUAL_CONFIG = {
+    "figure_size": (16, 12),
+    "colormap": "RdYlGn_r",
+    "left_margin": 35,
+    "right_margin": 35,
+    "min_bar_height": 0.25,
+    "max_bar_height": 0.6,
+    "colors": {
+        "light_gray": "lightgray",
+        "dark_gray": "dimgray",
+        "black": "black",
+        "blue": "#1F77B4",
+    },
+}
+
+LEGEND_TEXTS = {
+    "min": "Min",
+    "p20": "P20",
+    "p40": "P40",
+    "p60": "P60",
+    "p80": "P80",
+    "p99": "P99",
+    "constant": "Distribucion constante",
+    "standard": "Duracion estandar INSS",
+    "optimal": "Duracion optima INSS",
+}
+
+plt.rcParams.update(MATPLOTLIB_RC)
 
 
 @st.cache_data(show_spinner=False)
@@ -20,76 +90,363 @@ def cargar_datos_visualizacion(data_path: str | Path = DEFAULT_DATA_PATH) -> pd.
         df = pd.read_excel(path)
     else:
         df = pd.read_csv(path)
-    df["codigo"] = df["codigo"].astype(str)
-    if "genero" in df.columns:
-        df["genero"] = df["genero"].astype(str)
-    if "edad_rango" in df.columns:
-        df["edad_rango"] = df["edad_rango"].astype(str)
-    if "ocupacion" in df.columns:
-        df["ocupacion"] = df["ocupacion"].astype(str)
+
+    df = df.copy()
+
+    trimmed_columns = {col: str(col).strip() for col in df.columns}
+    df = df.rename(columns=trimmed_columns)
+
+    rename_candidates: Dict[str, str] = {}
+    for original in list(df.columns):
+        normalized = str(original).strip().lower()
+        target = VISUALIZACION_RENAME_MAP.get(normalized)
+        if target and original != target:
+            rename_candidates[original] = target
+    if rename_candidates:
+        df = df.rename(columns=rename_candidates)
+
+    df.columns = [str(col).strip() for col in df.columns]
+
+    if "codigo" not in df.columns:
+        available = ", ".join(df.columns)
+        raise ValueError(
+            "El dataset de visualizacion debe contener una columna 'codigo'. "
+            f"Columnas disponibles: {available}"
+        )
+
+    df["codigo"] = df["codigo"].astype(str).str.strip()
+
+    for optional in ("genero", "edad_rango", "ocupacion", "perfil"):
+        if optional in df.columns:
+            df[optional] = df[optional].astype(str).str.strip()
+
+    numeric_candidates = [
+        "p20", "P20",
+        "p40", "P40",
+        "p50",
+        "p60", "P60",
+        "p75",
+        "p80", "P80",
+        "p90",
+        "p99", "P99",
+        "min", "Min",
+        "max", "Max",
+        "dur_optima",
+        "dur_estandar",
+        "muestras",
+    ]
+    for col in numeric_candidates:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    if "p50" not in df.columns:
+        source_50 = None
+        if "p40" in df.columns:
+            source_50 = df["p40"]
+        elif "P40" in df.columns:
+            source_50 = df["P40"]
+        elif "p60" in df.columns:
+            source_50 = df["p60"]
+        elif "P60" in df.columns:
+            source_50 = df["P60"]
+        if source_50 is not None:
+            df["p50"] = pd.to_numeric(source_50, errors="coerce")
+    if "p75" not in df.columns:
+        source_75 = None
+        if "p60" in df.columns:
+            source_75 = df["p60"]
+        elif "P60" in df.columns:
+            source_75 = df["P60"]
+        elif "p80" in df.columns:
+            source_75 = df["p80"]
+        elif "P80" in df.columns:
+            source_75 = df["P80"]
+        if source_75 is not None:
+            df["p75"] = pd.to_numeric(source_75, errors="coerce")
+    if "p90" not in df.columns:
+        source_90 = None
+        if "p80" in df.columns:
+            source_90 = df["p80"]
+        elif "P80" in df.columns:
+            source_90 = df["P80"]
+        if source_90 is not None:
+            df["p90"] = pd.to_numeric(source_90, errors="coerce")
+
+    if "muestras" in df.columns:
+        df["muestras"] = df["muestras"].fillna(0.0)
+    else:
+        df["muestras"] = 1.0
+
     return df
 
 
 def _weighted_mean(series: pd.Series, weights: pd.Series | None) -> float:
-    if weights is None or weights.sum() == 0:
-        return float(series.mean())
-    return float(np.average(series, weights=weights))
+    if series is None or series.empty:
+        return float("nan")
+
+    series_clean = series.dropna()
+    if series_clean.empty:
+        return float("nan")
+
+    if weights is None:
+        return float(series_clean.mean())
+
+    weights_clean = weights.loc[series_clean.index].fillna(0.0)
+    if weights_clean.sum() == 0:
+        return float(series_clean.mean())
+
+    return float(np.average(series_clean, weights=weights_clean))
 
 
-@st.cache_data(show_spinner=True)
-def get_visualizacion_metrics(
-    codigos: Sequence[str],
-    edad: str | None = None,
-    genero: str | None = None,
-    ocupacion: str | None = None,
-    data_path: str | Path = DEFAULT_DATA_PATH,
-) -> pd.DataFrame:
-    """
-    Devuelve al menos:
-      - codigo (str)
-      - p50 (float)
-      - p75 (float)
-      - p90 (float)
-      - dur_optima (float)
-      - dur_estandar (float)
-    Aplica filtros si existen.
-    """
-    if not codigos:
-        return pd.DataFrame(columns=["codigo", "p50", "p75", "p90", "dur_optima", "dur_estandar", "muestras"])
+def _weighted_mean_column(df: pd.DataFrame, column: str, weights: pd.Series | None) -> float:
+    if column not in df.columns:
+        return float("nan")
+    series = pd.to_numeric(df[column], errors="coerce")
+    return _weighted_mean(series, weights)
 
-    df = cargar_datos_visualizacion(data_path)
-    codigos_set = {str(c) for c in codigos}
-    df_filtrado = df[df["codigo"].isin(codigos_set)].copy()
 
-    if edad:
-        df_filtrado = df_filtrado[df_filtrado["edad_rango"] == edad]
-    if genero and genero != "Todos":
-        df_filtrado = df_filtrado[df_filtrado["genero"] == genero]
-    if ocupacion and ocupacion != "Todos":
-        df_filtrado = df_filtrado[df_filtrado["ocupacion"] == ocupacion]
-
-    if df_filtrado.empty:
-        return pd.DataFrame(columns=["codigo", "p50", "p75", "p90", "dur_optima", "dur_estandar", "muestras"])
+def calcular_metricas(df: pd.DataFrame) -> pd.DataFrame:
+    base_columns = ["codigo", "p50", "p75", "p90", "dur_optima", "dur_estandar", "muestras"]
+    if df.empty:
+        return pd.DataFrame(columns=base_columns + ["gap_estandar", "gap_optima"])
 
     resultados: List[Dict[str, float | str]] = []
-    for codigo, grupo in df_filtrado.groupby("codigo"):
-        pesos = grupo["muestras"] if "muestras" in grupo.columns else None
-        resultados.append(
+    pesos = df["muestras"] if "muestras" in df.columns else None
+
+    for codigo, grupo in df.groupby("codigo"):
+        peso_grupo = pesos.loc[grupo.index] if pesos is not None else None
+        resultados.append(  # type: ignore[list-item]
             {
                 "codigo": codigo,
-                "p50": _weighted_mean(grupo["p50"], pesos),
-                "p75": _weighted_mean(grupo["p75"], pesos),
-                "p90": _weighted_mean(grupo["p90"], pesos),
-                "dur_optima": _weighted_mean(grupo["dur_optima"], pesos),
-                "dur_estandar": _weighted_mean(grupo["dur_estandar"], pesos),
-                "muestras": float(grupo["muestras"].sum()) if "muestras" in grupo.columns else float(len(grupo)),
+                "p50": _weighted_mean_column(grupo, "p50", peso_grupo),
+                "p75": _weighted_mean_column(grupo, "p75", peso_grupo),
+                "p90": _weighted_mean_column(grupo, "p90", peso_grupo),
+                "dur_optima": _weighted_mean_column(grupo, "dur_optima", peso_grupo),
+                "dur_estandar": _weighted_mean_column(grupo, "dur_estandar", peso_grupo),
+                "muestras": float(np.nansum(grupo["muestras"])) if "muestras" in grupo.columns else float(len(grupo)),
             }
         )
 
-    df_resultado = pd.DataFrame(resultados).sort_values("codigo").reset_index(drop=True)
-    df_resultado["gap_estandar"] = df_resultado["dur_estandar"] - df_resultado["p50"]
-    df_resultado["gap_optima"] = df_resultado["p50"] - df_resultado["dur_optima"]
-    return df_resultado
+    resultado_df = pd.DataFrame(resultados).sort_values("codigo").reset_index(drop=True)
+    resultado_df["gap_estandar"] = resultado_df["dur_estandar"] - resultado_df["p50"]
+    resultado_df["gap_optima"] = resultado_df["p50"] - resultado_df["dur_optima"]
+    return resultado_df
+
+
+def filtrar_datos_visualizacion(
+    df: pd.DataFrame,
+    codigos: Sequence[str],
+    genero: str | None = None,
+    edad: str | None = None,
+    ocupacion: str | None = None,
+) -> pd.DataFrame:
+    if not codigos:
+        return pd.DataFrame(columns=df.columns)
+
+    filtrado = df[df["codigo"].isin([str(c) for c in codigos])].copy()
+
+    if genero and genero != "Todos" and "genero" in filtrado.columns:
+        filtrado = filtrado[filtrado["genero"] == genero]
+    if edad and edad != "Todos" and "edad_rango" in filtrado.columns:
+        filtrado = filtrado[filtrado["edad_rango"] == edad]
+    if ocupacion and ocupacion != "Todos" and "ocupacion" in filtrado.columns:
+        filtrado = filtrado[filtrado["ocupacion"] == ocupacion]
+
+    sort_columns = [col for col in ["codigo", "genero", "edad_rango", "ocupacion", "perfil"] if col in filtrado.columns]
+    if sort_columns:
+        filtrado = filtrado.sort_values(sort_columns).reset_index(drop=True)
+    else:
+        filtrado = filtrado.reset_index(drop=True)
+
+    return filtrado
+
+
+class PercentileVisualizationManager:
+    def __init__(self) -> None:
+        self.config = VISUAL_CONFIG
+        self.cmap = plt.cm.get_cmap(self.config["colormap"])
+
+    def create_chart(self, df: pd.DataFrame) -> plt.Figure | None:
+        if df.empty:
+            return None
+
+        available_percentiles = [col for col in PERCENTILE_COLUMNS if col in df.columns]
+        if len(available_percentiles) < 2:
+            st.error("No se encontraron columnas de percentiles suficientes para la visualizacion")
+            return None
+
+        x_min = float(df[available_percentiles].min().min())
+        x_max = float(df[available_percentiles].max().max())
+        fig, ax = plt.subplots(figsize=self.config["figure_size"])
+        ax.set_xlim(x_min - self.config["left_margin"], x_max + self.config["right_margin"])
+
+        heights = self._calculate_bar_heights(df)
+
+        for idx, (_, row) in enumerate(df.iterrows()):
+            self._draw_percentile_segments(ax, row, idx, heights[idx], available_percentiles)
+            self._add_inss_markers(ax, row, idx, heights[idx])
+            self._add_labels(ax, row, idx, x_min, x_max)
+
+        ax.invert_yaxis()
+        self._add_diagnosis_shading(ax, df)
+        self._customize_axes(ax)
+        self._add_legend(ax)
+        plt.tight_layout()
+        return fig
+
+    def _calculate_bar_heights(self, df: pd.DataFrame) -> np.ndarray:
+        if "muestras" not in df.columns:
+            default_height = (self.config["min_bar_height"] + self.config["max_bar_height"]) / 2
+            return np.full(len(df), default_height)
+
+        counts = pd.to_numeric(df["muestras"], errors="coerce").fillna(0.0)
+        range_counts = counts.max() - counts.min()
+        if range_counts <= 0:
+            default_height = (self.config["min_bar_height"] + self.config["max_bar_height"]) / 2
+            return np.full(len(df), default_height)
+
+        scaled = self.config["min_bar_height"] + (
+            (counts - counts.min()) / range_counts
+        ) * (self.config["max_bar_height"] - self.config["min_bar_height"])
+        return scaled.values
+
+    def _draw_percentile_segments(
+        self,
+        ax: plt.Axes,
+        row: pd.Series,
+        idx: int,
+        height: float,
+        percentiles: List[str],
+    ) -> None:
+        values = [row[col] for col in percentiles if pd.notna(row[col])]
+        if len(values) < 2:
+            return
+
+        has_variation = not all(v == values[0] for v in values)
+        if not has_variation:
+            ax.barh(
+                idx,
+                width=values[0] if values else 0,
+                height=height,
+                color=self.config["colors"]["light_gray"],
+            )
+            ax.text(
+                values[0] + 1 if values else 0,
+                idx,
+                "sin variacion",
+                va="center",
+                fontsize=7,
+                color=self.config["colors"]["dark_gray"],
+            )
+            return
+
+        segments = len(values) - 1
+        for i in range(segments):
+            left = values[i]
+            right = values[i + 1]
+            if pd.isna(left) or pd.isna(right):
+                continue
+
+            width = right - left
+            if width <= 0:
+                continue
+
+            color = self.cmap(i / segments)
+            ax.barh(
+                idx,
+                width=width,
+                left=left,
+                height=height,
+                color=color,
+            )
+
+    def _add_inss_markers(self, ax: plt.Axes, row: pd.Series, idx: int, height: float) -> None:
+        dur_estandar = row.get("dur_estandar")
+        if pd.notna(dur_estandar):
+            ax.plot(
+                [dur_estandar, dur_estandar],
+                [idx - height / 2, idx + height / 2],
+                color=self.config["colors"]["black"],
+                linewidth=2,
+            )
+
+        dur_optima = row.get("dur_optima")
+        if pd.notna(dur_optima):
+            ax.plot(
+                dur_optima,
+                idx,
+                "o",
+                color=self.config["colors"]["blue"],
+                markersize=7,
+                markeredgecolor="#0d3b66",
+                markeredgewidth=1,
+            )
+
+    def _add_labels(self, ax: plt.Axes, row: pd.Series, idx: int, x_min: float, x_max: float) -> None:
+        perfil = row.get("perfil") or f"{row.get('codigo', '')}"
+        ax.text(
+            x_min - self.config["left_margin"] + 2,
+            idx,
+            str(perfil),
+            va="center",
+            ha="right",
+            fontsize=8,
+        )
+
+        muestras = row.get("muestras")
+        right_label = None
+        if perfil is not None and pd.notna(muestras):
+            right_label = f"{perfil} | n={int(muestras)}"
+        elif perfil is not None:
+            right_label = str(perfil)
+
+        if right_label:
+            ax.text(
+                x_max + self.config["right_margin"] - 2,
+                idx,
+                right_label,
+                va="center",
+                ha="left",
+                fontsize=8,
+            )
+
+    def _add_diagnosis_shading(self, ax: plt.Axes, df: pd.DataFrame) -> None:
+        if "codigo" not in df.columns or df.empty:
+            return
+
+        codigos = df["codigo"].tolist()
+        boundaries: List[float] = [0.0]
+        last_codigo = codigos[0]
+        for index, value in enumerate(codigos, start=1):
+            if value != last_codigo:
+                boundaries.append(index - 0.5)
+                last_codigo = value
+        boundaries.append(len(codigos))
+
+        for i in range(1, len(boundaries)):
+            if i % 2 == 0:
+                ax.axhspan(boundaries[i - 1], boundaries[i], color="whitesmoke", alpha=0.35)
+
+    def _customize_axes(self, ax: plt.Axes) -> None:
+        ax.set_xlabel("Duracion (dias)")
+        ax.set_yticks([])
+        ax.grid(axis="x", linestyle="--", alpha=0.3)
+        ax.set_title("Comparativa INSS vs historial mutua")
+
+    def _add_legend(self, ax: plt.Axes) -> None:
+        legend_elements = [
+            Patch(facecolor=self.cmap(0.0), label=LEGEND_TEXTS["min"]),
+            Patch(facecolor=self.cmap(0.2), label=LEGEND_TEXTS["p20"]),
+            Patch(facecolor=self.cmap(0.4), label=LEGEND_TEXTS["p40"]),
+            Patch(facecolor=self.cmap(0.6), label=LEGEND_TEXTS["p60"]),
+            Patch(facecolor=self.cmap(0.8), label=LEGEND_TEXTS["p80"]),
+            Patch(facecolor=self.cmap(1.0), label=LEGEND_TEXTS["p99"]),
+            Patch(facecolor=self.config["colors"]["light_gray"], label=LEGEND_TEXTS["constant"]),
+            Line2D([0], [0], color=self.config["colors"]["black"], linewidth=2, label=LEGEND_TEXTS["standard"]),
+            Line2D([0], [0], marker='o', color=self.config["colors"]["blue"], linestyle='None', markersize=6, label=LEGEND_TEXTS["optimal"]),
+        ]
+        ax.legend(handles=legend_elements, loc='lower center', bbox_to_anchor=(0.5, -0.05), ncol=3)
+
 
 
 def render_bloque_visualizacion(
@@ -109,7 +466,6 @@ def render_bloque_visualizacion(
 
     codigos_con_datos = sorted(df_disponible["codigo"].unique().tolist())
     codigos_sin_datos = sorted(set(codigos_priorizados) - set(codigos_con_datos))
-
     if codigos_sin_datos:
         st.warning(f"{len(codigos_sin_datos)} codigos no tienen datos en la visualizacion: {', '.join(codigos_sin_datos)}")
 
@@ -118,111 +474,81 @@ def render_bloque_visualizacion(
         return {"codigos_disponibles": [], "resultado": pd.DataFrame()}
 
     stored_state = st.session_state.setdefault(state_key, {})
-    priorizados_hash = tuple(codigos_priorizados)
-    if stored_state.get("priorizados_hash") != priorizados_hash:
-        st.session_state.pop(f"{state_key}_resultado", None)
-        stored_state["priorizados_hash"] = priorizados_hash
 
-    codigo_key = f"{state_key}_codigos"
-    if codigo_key not in st.session_state:
-        st.session_state[codigo_key] = codigos_con_datos
-
-    genero_key = f"{state_key}_genero"
-    if genero_key not in st.session_state:
-        st.session_state[genero_key] = "Todos"
-
-    edad_key = f"{state_key}_edad"
-    if edad_key not in st.session_state:
-        st.session_state[edad_key] = "Todos"
-
-    ocupacion_key = f"{state_key}_ocupacion"
-    if ocupacion_key not in st.session_state:
-        st.session_state[ocupacion_key] = "Todos"
-
+    default_codigos = stored_state.get("codigos", codigos_con_datos)
+    default_codigos = [codigo for codigo in default_codigos if codigo in codigos_con_datos] or codigos_con_datos
     selected_codigos = st.multiselect(
         "Diagnosticos a visualizar",
         options=codigos_con_datos,
-        default=st.session_state[codigo_key],
-        key=codigo_key,
+        default=default_codigos,
     )
+    stored_state["codigos"] = selected_codigos
 
     genero_opciones = ["Todos"] + sorted(df_disponible["genero"].dropna().unique().tolist()) if "genero" in df_disponible.columns else ["Todos"]
-    if st.session_state[genero_key] not in genero_opciones:
-        st.session_state[genero_key] = "Todos"
-    selected_genero = st.selectbox(
-        "Genero",
-        genero_opciones,
-        index=genero_opciones.index(st.session_state[genero_key]),
-        key=genero_key,
-    )
+    default_genero = stored_state.get("genero", "Todos")
+    if default_genero not in genero_opciones:
+        default_genero = "Todos"
+    selected_genero = st.selectbox("Genero", genero_opciones, index=genero_opciones.index(default_genero))
+    stored_state["genero"] = selected_genero
 
     edad_opciones = ["Todos"] + sorted(df_disponible["edad_rango"].dropna().unique().tolist()) if "edad_rango" in df_disponible.columns else ["Todos"]
-    if st.session_state[edad_key] not in edad_opciones:
-        st.session_state[edad_key] = "Todos"
-    selected_edad = st.selectbox(
-        "Edad (rangos)",
-        edad_opciones,
-        index=edad_opciones.index(st.session_state[edad_key]),
-        key=edad_key,
-    )
+    default_edad = stored_state.get("edad", "Todos")
+    if default_edad not in edad_opciones:
+        default_edad = "Todos"
+    selected_edad = st.selectbox("Edad (rangos)", edad_opciones, index=edad_opciones.index(default_edad))
+    stored_state["edad"] = selected_edad
 
     ocupacion_opciones = ["Todos"] + sorted(df_disponible["ocupacion"].dropna().unique().tolist()) if "ocupacion" in df_disponible.columns else ["Todos"]
-    if st.session_state[ocupacion_key] not in ocupacion_opciones:
-        st.session_state[ocupacion_key] = "Todos"
-    selected_ocupacion = st.selectbox(
-        "Ocupacion",
-        ocupacion_opciones,
-        index=ocupacion_opciones.index(st.session_state[ocupacion_key]),
-        key=ocupacion_key,
+    default_ocupacion = stored_state.get("ocupacion", "Todos")
+    if default_ocupacion not in ocupacion_opciones:
+        default_ocupacion = "Todos"
+    selected_ocupacion = st.selectbox("Ocupacion", ocupacion_opciones, index=ocupacion_opciones.index(default_ocupacion))
+    stored_state["ocupacion"] = selected_ocupacion
+
+    if not selected_codigos:
+        st.info("Selecciona al menos un diagnostico en el multiselect para mostrar la visualizacion.")
+        return {"codigos_disponibles": codigos_con_datos, "resultado": pd.DataFrame()}
+
+    df_filtrado = filtrar_datos_visualizacion(
+        df_base,
+        selected_codigos,
+        genero=selected_genero,
+        edad=selected_edad,
+        ocupacion=selected_ocupacion,
     )
 
-    update_requested = st.button("Actualizar", type="primary")
-
-    result_key = f"{state_key}_resultado"
-    should_compute = update_requested or st.session_state.get(result_key) is None
-
-    if should_compute and selected_codigos:
-        metricas = get_visualizacion_metrics(
-            codigos=tuple(selected_codigos),
-            edad=None if selected_edad == "Todos" else selected_edad,
-            genero=None if selected_genero == "Todos" else selected_genero,
-            ocupacion=None if selected_ocupacion == "Todos" else selected_ocupacion,
-            data_path=data_path,
-        )
-        st.session_state[result_key] = metricas
-        stored_state.update(
-            {
-                "codigos": list(selected_codigos),
-                "genero": selected_genero,
-                "edad": selected_edad,
-                "ocupacion": selected_ocupacion,
-            }
-        )
-    elif should_compute:
-        st.session_state[result_key] = pd.DataFrame()
-
-    metricas_df: pd.DataFrame = st.session_state.get(result_key, pd.DataFrame())
-
-    if selected_codigos:
-        st.caption(
-            f"Diagnosticos activos: {', '.join(selected_codigos)} - Filtros -> Genero: {selected_genero}, Edad: {selected_edad}, Ocupacion: {selected_ocupacion}"
-        )
-    else:
-        st.info("Selecciona al menos un diagnostico en el multiselect para actualizar la visualizacion.")
-
-    if metricas_df.empty:
+    if df_filtrado.empty:
         st.warning("No hay datos para los filtros actuales.")
+        return {"codigos_disponibles": codigos_con_datos, "resultado": pd.DataFrame()}
+
+    st.caption(
+        "Filtros activos → Diagnosticos: {diag} | Genero: {genero} | Edad: {edad} | Ocupacion: {ocup}"
+        .format(
+            diag=", ".join(selected_codigos),
+            genero=selected_genero,
+            edad=selected_edad,
+            ocup=selected_ocupacion,
+        )
+    )
+
+    viz_manager = PercentileVisualizationManager()
+    fig = viz_manager.create_chart(df_filtrado)
+    if fig is not None:
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
+    else:
+        st.warning("No se pudo generar la visualizacion grafica.")
+
+    metricas_df = calcular_metricas(df_filtrado)
+    if metricas_df.empty:
+        st.warning("No hay datos agregados para mostrar la tabla de percentiles.")
         return {"codigos_disponibles": codigos_con_datos, "resultado": metricas_df}
 
-    st.markdown("#### Tabla de percentiles y duraciones")
+    st.markdown("#### Tabla de percentiles y duraciones (agregada)")
     tabla = metricas_df.copy()
-    tabla["p50"] = tabla["p50"].round(1)
-    tabla["p75"] = tabla["p75"].round(1)
-    tabla["p90"] = tabla["p90"].round(1)
-    tabla["dur_optima"] = tabla["dur_optima"].round(1)
-    tabla["dur_estandar"] = tabla["dur_estandar"].round(1)
-    tabla["gap_optima"] = tabla["gap_optima"].round(1)
-    tabla["gap_estandar"] = tabla["gap_estandar"].round(1)
+    for col in ["p50", "p75", "p90", "dur_optima", "dur_estandar", "gap_optima", "gap_estandar"]:
+        if col in tabla.columns:
+            tabla[col] = tabla[col].round(1)
 
     st.dataframe(
         tabla,
@@ -241,29 +567,19 @@ def render_bloque_visualizacion(
         },
     )
 
-    st.markdown("#### Comparativa grafica")
-    grafico_df = tabla.melt(
-        id_vars=["codigo"],
-        value_vars=["p50", "p75", "p90", "dur_estandar", "dur_optima"],
-        var_name="metrica",
-        value_name="dias",
-    )
-    fig = px.bar(
-        grafico_df,
-        x="codigo",
-        y="dias",
-        color="metrica",
-        barmode="group",
-        title="Percentiles y duraciones por diagnostico",
-    )
-    fig.update_layout(margin=dict(l=40, r=20, t=60, b=40))
-    st.plotly_chart(fig, use_container_width=True)
-
-    csv_bytes = tabla.to_csv(index=False).encode("utf-8")
+    csv_metricas = tabla.to_csv(index=False).encode("utf-8")
     st.download_button(
-        "Exportar CSV",
-        data=csv_bytes,
-        file_name="visualizacion_percentiles.csv",
+        "Exportar resumen CSV",
+        data=csv_metricas,
+        file_name="visualizacion_percentiles_resumen.csv",
+        mime="text/csv",
+    )
+
+    csv_detalle = df_filtrado.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        "Exportar detalle filtrado CSV",
+        data=csv_detalle,
+        file_name="visualizacion_percentiles_detalle.csv",
         mime="text/csv",
     )
 

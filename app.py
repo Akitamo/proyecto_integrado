@@ -54,7 +54,7 @@ def main() -> None:
     st.markdown("## Bloque 2 - Visualizacion de percentiles y duraciones")
     render_bloque_visualizacion(
         codigos_priorizados=st.session_state["diagnosticos_priorizados"],
-        data_path=DATA_DIR / "visualizacion_muestra.csv",
+        data_path=DATA_DIR / "PERCENTILES Y RIESGOS FINAL.xlsx",
         state_key="filtros_visualizacion",
     )
 

@@ -1,13 +1,26 @@
-# Seleccion y Visualizacion de Diagnosticos (Piloto)
+# Proyecto Integrado: Seleccion y Visualizacion de Diagnosticos
 
-Piloto minimo que integra la seleccion original de diagnosticos con una visualizacion enfocada en percentiles y duraciones.
+## Situacion actual
+
+- Piloto funcional desarrollado en Streamlit que unifica el selector original de diagnosticos con la visualizacion de percentiles y duraciones.
+- La app opera con los ficheros Excel alojados en `data/` (`Dx_consolidadov3.xlsx` para seleccion y `PERCENTILES Y RIESGOS FINAL.xlsx` para visualizacion). Se incluyen muestras anonimizadas para ejecutar el flujo end-to-end.
+- El estado de la sesion se conserva en `st.session_state` para mantener la lista de diagnosticos priorizados y los filtros activos mientras dure la sesion.
+
+## Caracteristicas principales
+
+- Filtros iniciales por volumen de episodios, porcentaje de episodios >15 dias, tipo de diagnostico y exclusion de categorias directamente desde la barra lateral.
+- Matriz de priorizacion configurable (grafico de burbujas con Plotly) con control de metricas para tamano y color, umbrales dinamicos y resaltes automaticos de diagnosticos criticos.
+- Resumenes numericos y tablas con los diagnosticos priorizados, distribuciones por capitulo y listado de diagnosticos PRINCIPAL fuera del cuadrante para seguimiento manual.
+- Visualizacion comparativa de percentiles y duraciones (Matplotlib) sobre los diagnosticos priorizados con filtros adicionales por genero, rango de edad y ocupacion.
+- Exportacion a CSV tanto del detalle filtrado como del resumen agregado de percentiles desde la propia interfaz.
 
 ## Requisitos
 
 - Python 3.10 o superior
 - Dependencias de `requirements.txt`
+- Datos base en formato Excel o CSV con la estructura descrita mas abajo
 
-## Instalacion
+## Puesta en marcha
 
 ```bash
 python -m venv .venv
@@ -17,34 +30,56 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
-```
-
-## Ejecucion
-
-```bash
 streamlit run app.py
 ```
 
-La aplicacion abre una unica pagina con dos bloques:
+La app se abre en el navegador en `http://localhost:8501/`.
 
-1. **Seleccion y Priorizacion de Diagnosticos**  
-   Conserva filtros, graficos y tablas del repositorio original. Marca los diagnosticos deseados mediante los checkboxes y confirma para almacenarlos en `st.session_state["diagnosticos_priorizados"]`.
+## Uso
 
-2. **Visualizacion de percentiles y duraciones**  
-   Solo se activa con diagnosticos priorizados. Permite elegir subconjuntos, aplicar filtros (genero, edad, ocupacion), actualizar los calculos y exportar el resultado a CSV.
+1. **Bloque 1 - Seleccion y Priorizacion de Diagnosticos**
+   - Ajusta los filtros de la barra lateral (episodios minimos, % de episodios largos, tipo, etc.).
+   - Revisa los indicadores rapidos y la matriz de priorizacion para identificar codigos relevantes.
+   - Marca los diagnosticos que quieras priorizar en la tabla interactiva y confirma para almacenarlos.
+2. **Bloque 2 - Visualizacion de percentiles y duraciones**
+   - Selecciona los diagnosticos priorizados que deseas comparar y aplica filtros opcionales por genero, edad y ocupacion.
+   - Analiza la grafica de percentiles vs duraciones y consulta la tabla agregada (p50, p75, p90, duraciones optima/estandar y gaps).
+   - Descarga los CSV de resumen o detalle para documentar o compartir los resultados.
 
-## Datos de ejemplo
+## Datos de entrada
 
-Los archivos de `data/` contienen muestras minimas para arrancar el piloto:
+- `data/Dx_consolidadov3.xlsx`: base del selector. Debe contener como minimo columnas equivalentes a `Diagnostico`, `Descripcion`, `Capitulo`, `Tipo`, `Total episodios`, `Total dias`, `Tod durac media`, `%TotEpis>15dias`, `%Totsobre total epis`. El script normaliza nombres y acepta variantes en minusculas o con espacios.
+- `data/PERCENTILES Y RIESGOS FINAL.xlsx`: datos de visualizacion. Columnas esperadas: `codigo` (clave), percentiles (`P20`, `P40`, `P60`, `P80`, `P99`, `Min`, `Max`), referencias INSS (`dur_optima`, `dur_estandar`) y campos opcionales `genero`, `edad_rango`, `ocupacion`, `perfil`, `muestras`.
+- `data/visualizacion_muestra.csv`: ejemplo ligero para pruebas rapidas del bloque de visualizacion.
+- `data/Criterios interpretacion datos excel.xlsx`: documento de referencia con criterios de lectura de los datos.
 
-- `diagnosticos_muestra.csv`: replicado del selector.
-- `visualizacion_muestra.csv`: datos agregados con percentiles, duraciones optima/estandar y un recuento de muestras.
-
-Sustituye estos ficheros por tus fuentes reales (CSV o Excel) manteniendo las columnas esperadas.
+Puedes sustituir estos ficheros por tus fuentes reales (Excel o CSV). Mantener la estructura permite que la carga sea automatica; en caso contrario ajusta los mapeos en `logic/seleccion.py` y `logic/visualizacion.py`.
 
 ## Personalizacion rapida
 
-- Ajusta rutas de datos en `app.py` si necesitas otra ubicacion.
-- Extiende `logic/visualizacion.py` con calculos adicionales reutilizando `get_visualizacion_metrics`.
-- Si introduces nuevos filtros, almacena el estado en `st.session_state["filtros_visualizacion"]` para preservar la UX.
+- Actualiza las rutas de datos en `app.py` si necesitas apuntar a otra ubicacion o a nuevos ficheros.
+- Extiende la logica de filtros, agregados o visualizaciones en `logic/seleccion.py` y `logic/visualizacion.py`; las funciones clave estan organizadas por bloques.
+- Para persistir resultados mas alla de la sesion, conecta el estado guardado en `st.session_state` con tu sistema de almacenamiento (ej. API, base de datos o fichero compartido).
 
+## Estructura del proyecto
+
+```text
+.
+|-- app.py
+|-- data/
+|   |-- Dx_consolidadov3.xlsx
+|   |-- PERCENTILES Y RIESGOS FINAL.xlsx
+|   |-- visualizacion_muestra.csv
+|   |-- Criterios interpretacion datos excel.xlsx
+|-- logic/
+|   |-- seleccion.py
+|   |-- visualizacion.py
+|-- requirements.txt
+`-- README.md
+```
+
+## Proximos pasos sugeridos
+
+- Conectar con fuentes oficiales para automatizar la actualizacion de datos.
+- Anadir persistencia externa de seleccion de diagnosticos para compartir sesiones entre usuarios.
+- Incorporar pruebas unitarias sobre transformaciones clave de `logic/` conforme se estabilicen las reglas de negocio.
