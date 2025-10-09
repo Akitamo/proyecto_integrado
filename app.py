@@ -14,15 +14,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# Navegacion multipagina en la barra lateral
-with st.sidebar:
-    st.markdown("### Navegacion")
-    if hasattr(st, "page_link"):
-        st.page_link("app.py", label="1 · Priorizacion")
-        st.page_link("pages/2_Visualizacion.py", label="2 · Visualizacion")
-    else:
-        st.markdown("- 1 · Priorizacion (actual)\n- 2 · Visualizacion (abrir manualmente)")
-
 CHIP_STYLE = """
 <style>
 .chips-container {
@@ -42,6 +33,20 @@ CHIP_STYLE = """
 </style>
 """
 st.markdown(CHIP_STYLE, unsafe_allow_html=True)
+
+st.sidebar.markdown("### Navegacion")
+menu_option = st.sidebar.radio(
+    "",
+    options=["1 · Priorizacion", "2 · Visualizacion"],
+    index=0,
+    label_visibility="collapsed",
+)
+
+if menu_option == "2 · Visualizacion":
+    try:
+        st.switch_page("pages/2_Visualizacion.py")
+    except Exception:
+        st.session_state["_pending_visualizacion"] = True
 
 st.title("Priorizacion de diagnosticos")
 st.caption(
@@ -67,16 +72,22 @@ confirmar = st.button(
 if confirmar:
     st.session_state["diagnosticos_priorizados"] = priorizados_actuales
     st.session_state.pop("filtros_visualizacion", None)
+    st.session_state.pop("_pending_visualizacion", None)
     st.success(
         f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Abriendo la fase 2..."
     )
     try:
         st.switch_page("pages/2_Visualizacion.py")
     except Exception:
-        st.info("No se pudo cambiar automaticamente de pagina. Abre '2 · Visualizacion' desde la barra lateral.")
+        st.session_state["_pending_visualizacion"] = True
+        st.info("No se pudo cambiar automaticamente de pagina. Selecciona '2 · Visualizacion' en el menu lateral.")
 elif priorizados_actuales:
     st.info(
         'Pulsa "Analizar Diagnosticos Priorizados" para guardar la seleccion y pasar a la visualizacion.'
     )
 else:
     st.caption("Selecciona uno o mas diagnosticos para habilitar la fase de visualizacion.")
+
+if st.session_state.get("_pending_visualizacion") and menu_option == "2 · Visualizacion":
+    st.session_state.pop("_pending_visualizacion", None)
+    st.switch_page("pages/2_Visualizacion.py")
