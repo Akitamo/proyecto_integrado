@@ -2,7 +2,7 @@
 
 ## Situacion actual
 
-- Piloto funcional desarrollado en Streamlit que unifica el selector original de diagnosticos con la visualizacion de percentiles y duraciones.
+- Piloto funcional multipagina desarrollado en Streamlit con dos fases: priorizacion y visualizacion.
 - La app opera con los ficheros Excel alojados en `data/` (`Dx_consolidadov3.xlsx` para seleccion y `PERCENTILES Y RIESGOS FINAL.xlsx` para visualizacion). Se incluyen muestras anonimizadas para ejecutar el flujo end-to-end.
 - El estado de la sesion se conserva en `st.session_state` para mantener la lista de diagnosticos priorizados y los filtros activos mientras dure la sesion.
 
@@ -30,20 +30,20 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run 1_Priorizacion.py
 ```
 
 La app se abre en el navegador en `http://localhost:8501/`.
 
 ## Uso
 
-1. **Bloque 1 - Seleccion y Priorizacion de Diagnosticos**
+1. **Pagina 1 - Priorizacion de Diagnosticos**
    - Ajusta los filtros de la barra lateral (episodios minimos, % de episodios largos, tipo, etc.).
    - Revisa los indicadores rapidos y la matriz de priorizacion para identificar codigos relevantes.
-   - Marca los diagnosticos que quieras priorizar en la tabla interactiva y confirma para almacenarlos.
-2. **Bloque 2 - Visualizacion de percentiles y duraciones**
-   - Selecciona los diagnosticos priorizados que deseas comparar y aplica filtros opcionales por genero, edad y ocupacion.
-   - Analiza la grafica de percentiles vs duraciones y consulta la tabla agregada (p50, p75, p90, duraciones optima/estandar y gaps).
+   - Marca los diagnosticos que quieras priorizar y pulsa "Analizar Diagnosticos Priorizados" para guardar la seleccion en la sesion.
+2. **Pagina 2 - Visualizacion de Percentiles y Duraciones**
+   - Selecciona desde la barra lateral los diagnosticos priorizados y aplica filtros opcionales por genero, edad y ocupacion.
+   - Pulsa "Aplicar Filtros y Visualizar" para generar la grafica de percentiles y la tabla agregada (p50, p75, p90, duraciones optima/estandar y gaps).
    - Descarga los CSV de resumen o detalle para documentar o compartir los resultados.
 
 ## Datos de entrada
@@ -57,7 +57,7 @@ Puedes sustituir estos ficheros por tus fuentes reales (Excel o CSV). Mantener l
 
 ## Personalizacion rapida
 
-- Actualiza las rutas de datos en `app.py` si necesitas apuntar a otra ubicacion o a nuevos ficheros.
+- Actualiza las rutas de datos en `1_Priorizacion.py` o `pages/2_Visualizacion.py` si necesitas apuntar a otra ubicacion o a nuevos ficheros.
 - Extiende la logica de filtros, agregados o visualizaciones en `logic/seleccion.py` y `logic/visualizacion.py`; las funciones clave estan organizadas por bloques.
 - Para persistir resultados mas alla de la sesion, conecta el estado guardado en `st.session_state` con tu sistema de almacenamiento (ej. API, base de datos o fichero compartido).
 
@@ -65,7 +65,7 @@ Puedes sustituir estos ficheros por tus fuentes reales (Excel o CSV). Mantener l
 
 ```text
 .
-|-- app.py
+|-- 1_Priorizacion.py
 |-- data/
 |   |-- Dx_consolidadov3.xlsx
 |   |-- PERCENTILES Y RIESGOS FINAL.xlsx
@@ -74,6 +74,8 @@ Puedes sustituir estos ficheros por tus fuentes reales (Excel o CSV). Mantener l
 |-- logic/
 |   |-- seleccion.py
 |   |-- visualizacion.py
+|-- pages/
+|   `-- 2_Visualizacion.py
 |-- requirements.txt
 `-- README.md
 ```
