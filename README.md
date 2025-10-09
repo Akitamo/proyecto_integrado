@@ -30,7 +30,7 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
-streamlit run 1_Priorizacion.py
+streamlit run app.py
 ```
 
 La app se abre en el navegador en `http://localhost:8501/`.
@@ -57,7 +57,7 @@ Puedes sustituir estos ficheros por tus fuentes reales (Excel o CSV). Mantener l
 
 ## Personalizacion rapida
 
-- Actualiza las rutas de datos en `1_Priorizacion.py` o `pages/2_Visualizacion.py` si necesitas apuntar a otra ubicacion o a nuevos ficheros.
+- Actualiza las rutas de datos en `app.py` o `pages/2_Visualizacion.py` si necesitas apuntar a otra ubicacion o a nuevos ficheros.
 - Extiende la logica de filtros, agregados o visualizaciones en `logic/seleccion.py` y `logic/visualizacion.py`; las funciones clave estan organizadas por bloques.
 - Para persistir resultados mas alla de la sesion, conecta el estado guardado en `st.session_state` con tu sistema de almacenamiento (ej. API, base de datos o fichero compartido).
 
@@ -65,7 +65,7 @@ Puedes sustituir estos ficheros por tus fuentes reales (Excel o CSV). Mantener l
 
 ```text
 .
-|-- 1_Priorizacion.py
+|-- app.py
 |-- data/
 |   |-- Dx_consolidadov3.xlsx
 |   |-- PERCENTILES Y RIESGOS FINAL.xlsx
