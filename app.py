@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 st.set_page_config(
-    page_title="Seleccion y Visualizacion de Diagnosticos (Piloto)",
+    page_title="Diagnosticos - Priorizacion",
     layout="wide",
 )
 
@@ -34,14 +34,13 @@ CHIP_STYLE = """
 """
 st.markdown(CHIP_STYLE, unsafe_allow_html=True)
 
-st.title("Seleccion y Visualizacion de Diagnosticos (Piloto)")
+st.title("Priorizacion de diagnosticos")
 st.caption(
-    "Piloto integrado que combina el modulo de seleccion original y una visualizacion focalizada en los diagnosticos priorizados."
+    "Fase 1 del flujo: aplica filtros, prioriza diagnosticos y prepara la lista para el analisis detallado."
 )
 
 st.session_state.setdefault("diagnosticos_priorizados", [])
 
-st.markdown("## Bloque 1 - Seleccion y Priorizacion de Diagnosticos")
 resultado_seleccion = render_bloque_seleccion(
     data_path=DATA_DIR / "Dx_consolidadov3.xlsx",
     state_key="diagnosticos_priorizados",
@@ -54,11 +53,25 @@ confirmar = st.button(
     "Analizar Diagnosticos Priorizados",
     type="primary",
     disabled=len(priorizados_actuales) == 0,
-    use_container_width=False,
 )
 
 if confirmar:
     st.session_state["diagnosticos_priorizados"] = priorizados_actuales
+    st.session_state.pop("filtros_visualizacion", None)
     st.success(
-        f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Abre la pagina '2 Visualizacion' para continuar con el analisis."
+        f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Continua con la fase 2."
     )
+    try:
+        st.page_link(
+            "pages/2_Visualizacion.py",
+            label="Ir a la pagina 2 - Visualizacion de percentiles",
+            icon="->",
+        )
+    except AttributeError:
+        st.info("Abre la pagina '2 Visualizacion' desde el selector de paginas (barra lateral izquierda).")
+elif priorizados_actuales:
+    st.info(
+        'Pulsa "Analizar Diagnosticos Priorizados" para guardar la seleccion y pasar a la visualizacion.'
+    )
+else:
+    st.caption("Selecciona uno o mas diagnosticos para habilitar la fase de visualizacion.")
