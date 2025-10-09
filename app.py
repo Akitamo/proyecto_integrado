@@ -14,6 +14,15 @@ st.set_page_config(
     layout="wide",
 )
 
+# Navegacion multipagina en la barra lateral
+with st.sidebar:
+    st.markdown("### Navegacion")
+    if hasattr(st, "page_link"):
+        st.page_link("app.py", label="1 · Priorizacion")
+        st.page_link("pages/2_Visualizacion.py", label="2 · Visualizacion")
+    else:
+        st.markdown("- 1 · Priorizacion (actual)\n- 2 · Visualizacion (abrir manualmente)")
+
 CHIP_STYLE = """
 <style>
 .chips-container {
@@ -59,16 +68,12 @@ if confirmar:
     st.session_state["diagnosticos_priorizados"] = priorizados_actuales
     st.session_state.pop("filtros_visualizacion", None)
     st.success(
-        f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Continua con la fase 2."
+        f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Abriendo la fase 2..."
     )
     try:
-        st.page_link(
-            "pages/2_Visualizacion.py",
-            label="Ir a la pagina 2 - Visualizacion de percentiles",
-            icon="->",
-        )
-    except AttributeError:
-        st.info("Abre la pagina '2 Visualizacion' desde el selector de paginas (barra lateral izquierda).")
+        st.switch_page("pages/2_Visualizacion.py")
+    except Exception:
+        st.info("No se pudo cambiar automaticamente de pagina. Abre '2 · Visualizacion' desde la barra lateral.")
 elif priorizados_actuales:
     st.info(
         'Pulsa "Analizar Diagnosticos Priorizados" para guardar la seleccion y pasar a la visualizacion.'
