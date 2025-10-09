@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 st.set_page_config(
-    page_title="Diagnosticos - Priorizacion",
+    page_title="Seleccion y Visualizacion de Diagnosticos (Piloto)",
     layout="wide",
 )
 
@@ -34,13 +34,14 @@ CHIP_STYLE = """
 """
 st.markdown(CHIP_STYLE, unsafe_allow_html=True)
 
-st.title("Priorizacion de diagnosticos")
+st.title("Seleccion y Visualizacion de Diagnosticos (Piloto)")
 st.caption(
-    "Selecciona los diagnosticos de interes aplicando filtros y prepara la lista para el analisis detallado."
+    "Piloto integrado que combina el modulo de seleccion original y una visualizacion focalizada en los diagnosticos priorizados."
 )
 
 st.session_state.setdefault("diagnosticos_priorizados", [])
 
+st.markdown("## Bloque 1 - Seleccion y Priorizacion de Diagnosticos")
 resultado_seleccion = render_bloque_seleccion(
     data_path=DATA_DIR / "Dx_consolidadov3.xlsx",
     state_key="diagnosticos_priorizados",
@@ -53,10 +54,11 @@ confirmar = st.button(
     "Analizar Diagnosticos Priorizados",
     type="primary",
     disabled=len(priorizados_actuales) == 0,
+    use_container_width=False,
 )
 
 if confirmar:
     st.session_state["diagnosticos_priorizados"] = priorizados_actuales
     st.success(
-        f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Ve a la pagina '2 Visualizacion' para continuar."
+        f"Se guardo la priorizacion de {len(priorizados_actuales)} diagnosticos. Abre la pagina '2 Visualizacion' para continuar con el analisis."
     )
