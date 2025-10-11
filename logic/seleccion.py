@@ -578,25 +578,17 @@ def render_bloque_seleccion(data_path: str | Path, state_key: str = "diagnostico
                     df_principal_format[col] = df_principal_format[col].astype("Int64")
                 st.dataframe(df_principal_format, use_container_width=True, hide_index=True)
 
-        seleccion_interactiva = render_selector_checkboxes(df_cuadrante, priorizados_confirmados)
+        codigos_priorizados = df_cuadrante[COL_DIAG].astype(str).tolist()
+    st.session_state[state_key] = codigos_priorizados
 
-    if seleccion_interactiva:
-        st.caption(f"Seleccion preparada: {', '.join(seleccion_interactiva)}")
-    else:
-        st.caption("Selecciona al menos un diagnostico para poder confirmarlo.")
-
-    confirm_button = st.button(
-        "Confirmar seleccion/priorizacion",
-        type="primary",
-        use_container_width=False,
-        disabled=df_cuadrante.empty,
-    )
-
-    if confirm_button:
-        st.session_state[state_key] = seleccion_interactiva
-        st.success(f"Se guardo la priorizacion de {len(seleccion_interactiva)} diagnosticos.")
-        priorizados_confirmados = seleccion_interactiva
-
+    return {
+        "df_base": df_base,
+        "df_filtrado": df_filtrado,
+        "df_trabajo": df_trabajo,
+        "df_cuadrante": df_cuadrante,
+        "codigos_cuadrante": codigos_priorizados,
+        "seleccion_activa": codigos_priorizados,
+    }
     return {
         "df_base": df_base,
         "df_filtrado": df_filtrado,
