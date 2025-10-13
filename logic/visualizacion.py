@@ -237,22 +237,46 @@ def filtrar_datos_visualizacion(
     df: pd.DataFrame,
     codigos: Sequence[str],
     genero: str | None = None,
-    edad: str | None = None,
-    ocupacion: str | None = None,
+    edad: str | list[str] | None = None,
+    ocupacion: str | list[str] | None = None,
 ) -> pd.DataFrame:
     if not codigos:
         return pd.DataFrame(columns=df.columns)
 
     filtrado = df[df["codigo"].isin([str(c) for c in codigos])].copy()
 
-    if genero and genero != "Todos" and "genero" in filtrado.columns:
-        filtrado = filtrado[filtrado["genero"] == genero]
-    if edad and edad != "Todos" and "edad_rango" in filtrado.columns:
-        filtrado = filtrado[filtrado["edad_rango"] == edad]
-    if ocupacion and ocupacion != "Todos" and "ocupacion" in filtrado.columns:
-        filtrado = filtrado[filtrado["ocupacion"] == ocupacion]
+    # Obtener columnas como lista de Python para evitar comparaciones de pandas
+    cols = list(filtrado.columns)
 
-    sort_columns = [col for col in ["codigo", "genero", "edad_rango", "ocupacion", "perfil"] if col in filtrado.columns]
+    # Filtro de genero - aceptar cadenas o colecciones
+    if genero is not None and "genero" in cols:
+        if isinstance(genero, str):
+            if genero and genero != "Todos":
+                filtrado = filtrado[filtrado["genero"] == genero]
+        elif isinstance(genero, (list, tuple, set)):
+            generos_validos = [g for g in genero if isinstance(g, str) and g and g != "Todos"]
+            if generos_validos:
+                filtrado = filtrado[filtrado["genero"].isin(generos_validos)]
+
+    # Filtro de edad - normalizar a lista si es string
+    if edad is not None and "edad_rango" in cols:
+        if isinstance(edad, str):
+            if edad != "Todos":
+                filtrado = filtrado[filtrado["edad_rango"].isin([edad])]
+        elif isinstance(edad, list) and len(edad) > 0:
+            filtrado = filtrado[filtrado["edad_rango"].isin(edad)]
+
+    # Filtro de ocupacion - normalizar a lista si es string
+    if ocupacion is not None and "ocupacion" in cols:
+        if isinstance(ocupacion, str):
+            if ocupacion != "Todos":
+                filtrado = filtrado[filtrado["ocupacion"].isin([ocupacion])]
+        elif isinstance(ocupacion, list) and len(ocupacion) > 0:
+            filtrado = filtrado[filtrado["ocupacion"].isin(ocupacion)]
+
+    # Convertir columns a set para comparaciones seguras
+    cols_set = set(filtrado.columns)
+    sort_columns = [col for col in ["codigo", "genero", "edad_rango", "ocupacion", "perfil"] if col in cols_set]
     if sort_columns:
         filtrado = filtrado.sort_values(sort_columns).reset_index(drop=True)
     else:

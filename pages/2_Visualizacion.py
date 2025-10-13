@@ -145,28 +145,40 @@ selected_genero = st.sidebar.selectbox("Genero", genero_options, index=genero_op
 filtro_state["genero"] = selected_genero
 
 if "edad_rango" in df_disponible.columns and not df_disponible["edad_rango"].dropna().empty:
-    edad_options = ["Todos"] + sorted(df_disponible["edad_rango"].dropna().unique().tolist())
+    edad_options = sorted(df_disponible["edad_rango"].dropna().unique().tolist())
 else:
-    edad_options = ["Todos"]
+    edad_options = []
 
-default_edad = filtro_state.get("edad", edad_options[0])
-if default_edad not in edad_options:
-    default_edad = edad_options[0]
-selected_edad = st.sidebar.selectbox("Edad (rangos)", edad_options, index=edad_options.index(default_edad))
+default_edad = filtro_state.get("edad", [])
+if not isinstance(default_edad, list):
+    default_edad = []
+# Filtrar defaults que ya no existen en las opciones
+default_edad = [e for e in default_edad if e in edad_options]
+
+selected_edad = st.sidebar.multiselect(
+    "Edad (rangos)",
+    options=edad_options,
+    default=default_edad,
+    help="Selecciona uno o más rangos. Vacío = todos los rangos"
+)
 filtro_state["edad"] = selected_edad
 
 if "ocupacion" in df_disponible.columns and not df_disponible["ocupacion"].dropna().empty:
-    ocupacion_options = ["Todos"] + sorted(df_disponible["ocupacion"].dropna().unique().tolist())
+    ocupacion_options = sorted(df_disponible["ocupacion"].dropna().unique().tolist())
 else:
-    ocupacion_options = ["Todos"]
+    ocupacion_options = []
 
-default_ocupacion = filtro_state.get("ocupacion", ocupacion_options[0])
-if default_ocupacion not in ocupacion_options:
-    default_ocupacion = ocupacion_options[0]
-selected_ocupacion = st.sidebar.selectbox(
+default_ocupacion = filtro_state.get("ocupacion", [])
+if not isinstance(default_ocupacion, list):
+    default_ocupacion = []
+# Filtrar defaults que ya no existen en las opciones
+default_ocupacion = [o for o in default_ocupacion if o in ocupacion_options]
+
+selected_ocupacion = st.sidebar.multiselect(
     "Ocupacion",
-    ocupacion_options,
-    index=ocupacion_options.index(default_ocupacion),
+    options=ocupacion_options,
+    default=default_ocupacion,
+    help="Selecciona una o más ocupaciones. Vacío = todas las ocupaciones"
 )
 filtro_state["ocupacion"] = selected_ocupacion
 
@@ -192,12 +204,16 @@ if df_filtrado.empty:
     st.warning("No hay datos para los filtros actuales.")
     st.stop()
 
+# Formatear filtros para display
+edad_display = ", ".join(selected_edad) if selected_edad else "Todos"
+ocupacion_display = ", ".join(selected_ocupacion) if selected_ocupacion else "Todos"
+
 st.caption(
     "Filtros activos – Diagnosticos: {diag} | Genero: {genero} | Edad: {edad} | Ocupacion: {ocup}".format(
         diag=", ".join(selected_codigos),
         genero=selected_genero,
-        edad=selected_edad,
-        ocup=selected_ocupacion,
+        edad=edad_display,
+        ocup=ocupacion_display,
     )
 )
 
