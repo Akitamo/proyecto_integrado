@@ -10,35 +10,10 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 st.set_page_config(
-    page_title="Diagnosticos - Priorizacion",
+    page_title="Seleccion",
+    page_icon="📊",
     layout="wide",
 )
-
-CHIP_STYLE = """
-<style>
-.chips-container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-bottom: 0.5rem;
-}
-.chip {
-    background-color: #e9f2ff;
-    color: #1f4aa3;
-    padding: 0.2rem 0.5rem;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    border: 1px solid #c2d9ff;
-}
-</style>
-"""
-st.markdown(CHIP_STYLE, unsafe_allow_html=True)
-
-st.sidebar.markdown("### Navegacion")
-try:
-    st.sidebar.link_button("Ir a Visualizacion", "./2_Visualizacion")
-except AttributeError:
-    st.sidebar.markdown("[Ir a Visualizacion](./2_Visualizacion)")
 
 st.title("Priorizacion de diagnosticos")
 

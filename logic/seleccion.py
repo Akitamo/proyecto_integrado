@@ -107,75 +107,11 @@ def cargar_datos_selector(data_path: str | Path) -> pd.DataFrame:
     df = df[df.get(COL_DIAG).notna()].copy()
     return df
 
-def mostrar_resumen_priorizados(codigos: Sequence[str]) -> None:
-    if not codigos:
-        st.info("Todavia no hay diagnosticos priorizados. Marca tu seleccion mas abajo.")
-        return
-    chips = " ".join(f"<span class='chip'>{codigo}</span>" for codigo in codigos)
-    st.markdown(f"<div class='chips-container'>{chips}</div>", unsafe_allow_html=True)
-
-
-def render_selector_checkboxes(df: pd.DataFrame, priorizados_confirmados: Sequence[str]) -> List[str]:
-    if df.empty:
-        return list(priorizados_confirmados)
-
-    editor_df = df[
-        [
-            COL_DIAG,
-            COL_DESC,
-            COL_CAPITULO,
-            COL_TIPO,
-            COL_TOTAL_EPIS,
-            COL_TOTAL_DIAS,
-            COL_DIAS_GT15,
-            COL_DURACION_MEDIA,
-            COL_PCT_EPI_GT15,
-            COL_SHARE_TOTAL_EPIS,
-        ]
-    ].copy()
-    editor_df.insert(0, "codigo", editor_df.pop(COL_DIAG).astype(str))
-    editor_df["Priorizar"] = editor_df["codigo"].isin([str(c) for c in priorizados_confirmados])
-
-    column_config = {
-        "codigo": st.column_config.Column("Codigo", disabled=True),
-        COL_DESC: st.column_config.TextColumn("Descripcion", disabled=True),
-        COL_CAPITULO: st.column_config.TextColumn("Capitulo", disabled=True),
-        COL_TIPO: st.column_config.TextColumn("Tipo", disabled=True),
-        COL_TOTAL_EPIS: st.column_config.NumberColumn("Total episodios", format="%,d", disabled=True),
-        COL_TOTAL_DIAS: st.column_config.NumberColumn("Total dias", format="%,d", disabled=True),
-        COL_DIAS_GT15: st.column_config.NumberColumn("Dias IT >15 dias", format="%,d", disabled=True),
-        COL_DURACION_MEDIA: st.column_config.NumberColumn("Duracion media", format="%.1f", disabled=True),
-        COL_PCT_EPI_GT15: st.column_config.NumberColumn("% epis >15", format="%.2f", disabled=True),
-        COL_SHARE_TOTAL_EPIS: st.column_config.NumberColumn("% sobre total episodios", format="%.4f", disabled=True),
-        "Priorizar": st.column_config.CheckboxColumn(
-            "Priorizar",
-            help="Marca los diagnosticos que quieres enviar al bloque de visualizacion.",
-        ),
-    }
-
-    st.markdown("##### Selecciona diagnosticos a priorizar")
-    edited = st.data_editor(
-        editor_df,
-        key="selector_priorizacion_editor",
-        hide_index=True,
-        use_container_width=True,
-        column_config=column_config,
-    )
-
-    if edited is None or "Priorizar" not in edited.columns:
-        return list(priorizados_confirmados)
-
-    seleccionados = edited.loc[edited["Priorizar"], "codigo"].astype(str).tolist()
-    return seleccionados
-
-
 def render_bloque_seleccion(data_path: str | Path, state_key: str = "diagnosticos_priorizados") -> Dict[str, object]:
-    priorizados_confirmados = [str(c) for c in st.session_state.get(state_key, [])]
-    mostrar_resumen_priorizados(priorizados_confirmados)
 
     df_base = cargar_datos_selector(data_path)
 
-    st.sidebar.header("Parametros de filtrado")
+    st.sidebar.header("Parametros de priorizacion")
     max_episodios = int(df_base[COL_TOTAL_EPIS].max())
 
     episodios_min = st.sidebar.slider(
@@ -219,7 +155,7 @@ def render_bloque_seleccion(data_path: str | Path, state_key: str = "diagnostico
             "df_trabajo": pd.DataFrame(),
             "df_cuadrante": pd.DataFrame(),
             "codigos_cuadrante": [],
-            "seleccion_activa": priorizados_confirmados,
+            "seleccion_activa": [],
         }
 
     total_diag_global = int(df_base.shape[0])
@@ -450,11 +386,10 @@ def render_bloque_seleccion(data_path: str | Path, state_key: str = "diagnostico
         & (df_trabajo[COL_TOTAL_EPIS] >= episodios_min)
     ].copy()
 
-    seleccion_interactiva = priorizados_confirmados
-
     st.markdown("#### Diagnosticos priorizados (cuadrante)")
     if df_cuadrante.empty:
         st.info(f"Ningun diagnostico supera simultaneamente los umbrales de duracion y {share_label}.")
+        codigos_priorizados = []
     else:
         diag_sel = int(df_cuadrante.shape[0])
         epis_sel = int(df_cuadrante[COL_TOTAL_EPIS].sum())
@@ -588,14 +523,6 @@ def render_bloque_seleccion(data_path: str | Path, state_key: str = "diagnostico
         "df_cuadrante": df_cuadrante,
         "codigos_cuadrante": codigos_priorizados,
         "seleccion_activa": codigos_priorizados,
-    }
-    return {
-        "df_base": df_base,
-        "df_filtrado": df_filtrado,
-        "df_trabajo": df_trabajo,
-        "df_cuadrante": df_cuadrante,
-        "codigos_cuadrante": df_cuadrante[COL_DIAG].astype(str).tolist(),
-        "seleccion_activa": st.session_state.get(state_key, priorizados_confirmados),
     }
 
 

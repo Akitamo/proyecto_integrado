@@ -33,10 +33,6 @@ df_disponible = df_base[df_base["codigo"].isin([str(c) for c in priorizados])]
 
 codigos_con_datos = sorted(df_disponible["codigo"].unique().tolist())
 codigos_sin_datos = sorted(set(str(c) for c in priorizados) - set(codigos_con_datos))
-if codigos_sin_datos:
-    st.warning(
-        f"{len(codigos_sin_datos)} codigos priorizados no tienen datos disponibles: {', '.join(codigos_sin_datos)}"
-    )
 
 if not codigos_con_datos:
     st.info("No hay datos disponibles para los codigos priorizados. Sustituye los ficheros en 'data/'.")
@@ -44,15 +40,97 @@ if not codigos_con_datos:
 
 st.sidebar.header("Filtros")
 
-codigos_default = filtro_state.get("codigos", codigos_con_datos)
-if not isinstance(codigos_default, list):
-    codigos_default = codigos_con_datos
-codigos_default = [codigo for codigo in codigos_default if codigo in codigos_con_datos] or codigos_con_datos
-selected_codigos = st.sidebar.multiselect(
-    "Diagnosticos a visualizar",
-    options=codigos_con_datos,
-    default=codigos_default,
+# Sistema de seleccion con checkboxes
+st.sidebar.markdown("**Diagnosticos a visualizar**")
+
+# Toggle para mostrar solo diagnosticos con datos
+mostrar_solo_con_datos = st.sidebar.checkbox(
+    "Mostrar solo diagnósticos con datos",
+    value=True,
+    key="toggle_solo_con_datos"
 )
+
+# Campo de busqueda
+busqueda = st.sidebar.text_input("🔍 Buscar codigo", key="busqueda_codigo", placeholder="Ej: 300, 724...")
+
+# Filtrar codigos segun busqueda y disponibilidad
+todos_codigos = sorted([str(c) for c in priorizados])
+
+# Aplicar filtro de disponibilidad de datos
+if mostrar_solo_con_datos:
+    codigos_disponibles = [c for c in todos_codigos if c in codigos_con_datos]
+else:
+    codigos_disponibles = todos_codigos
+
+# Aplicar filtro de busqueda
+if busqueda.strip():
+    codigos_filtrados = [c for c in codigos_disponibles if busqueda.strip() in str(c)]
+else:
+    codigos_filtrados = codigos_disponibles
+
+# Estado de seleccion - inicializar con contador de resets
+if "codigos_seleccionados" not in filtro_state:
+    filtro_state["codigos_seleccionados"] = set(codigos_con_datos)
+if "checkbox_reset_counter" not in filtro_state:
+    filtro_state["checkbox_reset_counter"] = 0
+
+# Boton seleccionar/deseleccionar todos
+col_btn1, col_btn2 = st.sidebar.columns(2)
+with col_btn1:
+    if st.button("✓ Todos", key="sel_todos", use_container_width=True):
+        # Seleccionar solo los que tienen datos
+        filtro_state["codigos_seleccionados"] = set(codigos_con_datos)
+        # Incrementar contador para forzar recreacion de checkboxes
+        filtro_state["checkbox_reset_counter"] += 1
+with col_btn2:
+    if st.button("✗ Ninguno", key="desel_todos", use_container_width=True):
+        filtro_state["codigos_seleccionados"] = set()
+        # Incrementar contador para forzar recreacion de checkboxes
+        filtro_state["checkbox_reset_counter"] += 1
+
+# Mostrar checkboxes con indicadores
+st.sidebar.markdown(f"---")
+st.sidebar.caption(f"Mostrando {len(codigos_filtrados)} de {len(todos_codigos)} diagnosticos")
+
+# Contenedor scrollable para los checkboxes
+# Usar el contador de reset en las keys para forzar recreacion
+reset_counter = filtro_state["checkbox_reset_counter"]
+
+with st.sidebar.container():
+    for codigo in codigos_filtrados:
+        codigo_str = str(codigo)
+        tiene_datos = codigo_str in codigos_con_datos
+        icono = "✅" if tiene_datos else "⚠️"
+        etiqueta = f"{icono} {codigo_str}"
+
+        esta_seleccionado = codigo_str in filtro_state["codigos_seleccionados"]
+
+        # Key unica que cambia cuando se presiona seleccionar/deseleccionar todos
+        checkbox_key = f"check_{codigo_str}_{reset_counter}"
+
+        nuevo_estado = st.checkbox(
+            etiqueta,
+            value=esta_seleccionado,
+            key=checkbox_key,
+            disabled=not tiene_datos,
+            help="Sin datos disponibles" if not tiene_datos else None
+        )
+
+        # Actualizar estado
+        if nuevo_estado:
+            filtro_state["codigos_seleccionados"].add(codigo_str)
+        else:
+            filtro_state["codigos_seleccionados"].discard(codigo_str)
+
+# Mostrar informacion sobre diagnosticos sin datos
+if codigos_sin_datos:
+    with st.sidebar.expander(f"💡 {len(codigos_sin_datos)} diagnosticos sin datos"):
+        st.caption(", ".join(codigos_sin_datos))
+
+st.sidebar.markdown("---")
+
+# Obtener seleccion final
+selected_codigos = [c for c in filtro_state["codigos_seleccionados"] if c in codigos_con_datos]
 filtro_state["codigos"] = selected_codigos
 
 if "genero" in df_disponible.columns and not df_disponible["genero"].dropna().empty:
