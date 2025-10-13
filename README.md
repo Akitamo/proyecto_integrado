@@ -6,6 +6,8 @@ Aplicacion web multipagina desarrollada con Streamlit para priorizar diagnostico
 
 - Flujo completo operativo: la pagina 1 prioriza diagnosticos y la pagina 2 muestra percentiles y descargas.
 - Filtro de genero actualizado; ahora admite valores individuales o colecciones sin provocar errores de comparacion.
+- La franja final entre P99 y Max se renderiza siempre con una anchura minima para resaltar el tramo rojo aunque ambos valores coincidan.
+- Tabla detallada de percentiles (por codigo, genero, edad, ocupacion y perfil) disponible en un expander para evitar ruido visual y permitir exportacion directa.
 - Ficheros de ejemplo en `data/` para probar el recorrido de principio a fin.
 - Cache con `st.cache_data` para acelerar la carga de los Excel.
 - Aun no hay tests automatizados; se recomienda revisar manualmente la interfaz tras cambios de logica.

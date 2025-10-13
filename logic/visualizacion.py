@@ -58,11 +58,14 @@ VISUAL_CONFIG = {
     "right_margin": 35,
     "min_bar_height": 0.25,
     "max_bar_height": 0.6,
+    "min_segment_width": 0.5,
+    "min_segment_ratio": 0.01,
     "colors": {
         "light_gray": "lightgray",
         "dark_gray": "dimgray",
         "black": "black",
         "blue": "#1F77B4",
+        "max_overlap": "#C62828",
     },
 }
 
@@ -304,10 +307,11 @@ class PercentileVisualizationManager:
         fig, ax = plt.subplots(figsize=self.config["figure_size"])
         ax.set_xlim(x_min - self.config["left_margin"], x_max + self.config["right_margin"])
 
+        x_span = max(1.0, x_max - x_min)
         heights = self._calculate_bar_heights(df)
 
         for idx, (_, row) in enumerate(df.iterrows()):
-            self._draw_percentile_segments(ax, row, idx, heights[idx], available_percentiles)
+            self._draw_percentile_segments(ax, row, idx, heights[idx], available_percentiles, x_span)
             self._add_inss_markers(ax, row, idx, heights[idx])
             self._add_labels(ax, row, idx, x_min, x_max)
 
@@ -341,6 +345,7 @@ class PercentileVisualizationManager:
         idx: int,
         height: float,
         percentiles: List[str],
+        x_span: float,
     ) -> None:
         values = [row[col] for col in percentiles if pd.notna(row[col])]
         if len(values) < 2:
@@ -365,6 +370,10 @@ class PercentileVisualizationManager:
             return
 
         segments = len(values) - 1
+        min_width = max(
+            self.config.get("min_segment_width", 0.5),
+            self.config.get("min_segment_ratio", 0.01) * x_span,
+        )
         for i in range(segments):
             left = values[i]
             right = values[i + 1]
@@ -372,10 +381,21 @@ class PercentileVisualizationManager:
                 continue
 
             width = right - left
+            color = self.cmap(i / segments)
+
+            if width <= 0:
+                if i == segments - 1:
+                    width = min_width
+                    left = left if pd.notna(left) else right
+                    color = self.config["colors"].get("max_overlap", color)
+                else:
+                    continue
+            elif width < min_width:
+                width = min_width
+
             if width <= 0:
                 continue
 
-            color = self.cmap(i / segments)
             ax.barh(
                 idx,
                 width=width,

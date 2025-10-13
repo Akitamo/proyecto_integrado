@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 
 from logic.visualizacion import (
     DEFAULT_DATA_PATH,
     PercentileVisualizationManager,
-    calcular_metricas,
     cargar_datos_visualizacion,
     filtrar_datos_visualizacion,
 )
@@ -225,45 +225,55 @@ if fig is not None:
 else:
     st.warning("No se pudo generar la visualizacion grafica.")
 
-metricas_df = calcular_metricas(df_filtrado)
-if metricas_df.empty:
-    st.warning("No hay datos agregados para mostrar la tabla de percentiles.")
-    st.stop()
+percentil_columns = ["Min", "P20", "P40", "P60", "P80", "P99", "Max"]
+detalle_columns = [
+    "codigo",
+    "genero",
+    "edad_rango",
+    "ocupacion",
+    "perfil",
+    "muestras",
+    *percentil_columns,
+    "dur_optima",
+    "dur_estandar",
+]
+present_columns = [col for col in detalle_columns if col in df_filtrado.columns]
 
-st.markdown("#### Tabla de percentiles y duraciones (agregada)")
-tabla = metricas_df.copy()
-for col in ["p50", "p75", "p90", "dur_optima", "dur_estandar", "gap_optima", "gap_estandar"]:
-    if col in tabla.columns:
-        tabla[col] = tabla[col].round(1)
+tabla_detalle = df_filtrado[present_columns].copy()
+if "muestras" in tabla_detalle.columns:
+    tabla_detalle = tabla_detalle.rename(columns={"muestras": "N"})
 
-st.dataframe(
-    tabla,
-    use_container_width=True,
-    hide_index=True,
-    column_config={
-        "codigo": st.column_config.Column("Codigo", disabled=True),
-        "p50": st.column_config.NumberColumn("p50", format="%.1f"),
-        "p75": st.column_config.NumberColumn("p75", format="%.1f"),
-        "p90": st.column_config.NumberColumn("p90", format="%.1f"),
-        "dur_optima": st.column_config.NumberColumn("Duracion optima", format="%.1f"),
-        "dur_estandar": st.column_config.NumberColumn("Duracion estandar", format="%.1f"),
-        "gap_optima": st.column_config.NumberColumn("Gap vs optima", format="%.1f"),
-        "gap_estandar": st.column_config.NumberColumn("Gap vs estandar", format="%.1f"),
-        "muestras": st.column_config.NumberColumn("Muestras", format="%.0f"),
-    },
-)
+for col in percentil_columns + ["dur_optima", "dur_estandar"]:
+    if col in tabla_detalle.columns:
+        tabla_detalle[col] = pd.to_numeric(tabla_detalle[col], errors="coerce").round(1)
 
-csv_metricas = tabla.to_csv(index=False).encode("utf-8")
+with st.expander("Tabla de percentiles por perfil (detallada)", expanded=False):
+    st.dataframe(
+        tabla_detalle,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "codigo": st.column_config.Column("Codigo", disabled=True),
+            "genero": st.column_config.Column("Genero"),
+            "edad_rango": st.column_config.Column("Edad"),
+            "ocupacion": st.column_config.Column("Ocupacion"),
+            "perfil": st.column_config.Column("Perfil"),
+            "N": st.column_config.NumberColumn("N", format="%.0f"),
+            "Min": st.column_config.NumberColumn("Min", format="%.1f"),
+            "P20": st.column_config.NumberColumn("P20", format="%.1f"),
+            "P40": st.column_config.NumberColumn("P40", format="%.1f"),
+            "P60": st.column_config.NumberColumn("P60", format="%.1f"),
+            "P80": st.column_config.NumberColumn("P80", format="%.1f"),
+            "P99": st.column_config.NumberColumn("P99", format="%.1f"),
+            "Max": st.column_config.NumberColumn("Max", format="%.1f"),
+            "dur_optima": st.column_config.NumberColumn("Duracion optima INSS", format="%.1f"),
+            "dur_estandar": st.column_config.NumberColumn("Duracion estandar INSS", format="%.1f"),
+        },
+    )
+
+csv_detalle = tabla_detalle.to_csv(index=False).encode("utf-8")
 st.download_button(
-    "Exportar resumen CSV",
-    data=csv_metricas,
-    file_name="visualizacion_percentiles_resumen.csv",
-    mime="text/csv",
-)
-
-csv_detalle = df_filtrado.to_csv(index=False).encode("utf-8")
-st.download_button(
-    "Exportar detalle filtrado CSV",
+    "Exportar tabla detallada CSV",
     data=csv_detalle,
     file_name="visualizacion_percentiles_detalle.csv",
     mime="text/csv",
